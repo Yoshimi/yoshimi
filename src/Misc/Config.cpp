@@ -192,7 +192,7 @@ Config::Config(SynthEngine& synthInstance)
     , banksChecked{false}
     , panLaw{1}
     , configChanged{false}
-    , handlePadSynthBuild{0}
+    , handlePadSynthBuild{1}   // use background threadpool but manual "apply"
     , rtprio{40}
     , midi_bank_root{0}        // 128 is used as 'disabled'
     , midi_bank_C{32}          // 128 is used as 'disabled'
@@ -699,7 +699,7 @@ bool Config::updateConfig(int configKey, int value)
                 par(Cfg::exposeStatus       ) = xmlBase.getPar_int ("show_CLI_context",1,0,2);
                 par(Cfg::enableSinglePath   ) = xmlBase.getPar_bool("enable_single_master",false);
                 par(Cfg::enableAutoInstance ) = xmlBase.getPar_bool("enable_auto_instance",false);
-                par(Cfg::handlePadSynthBuild) = xmlBase.getPar_uint("handle_padsynth_build",1,0,2);
+                par(Cfg::handlePadSynthBuild) = xmlBase.getPar_uint("handle_padsynth_build",1,1,2);
                 par(Cfg::XMLcompressionLevel) = xmlBase.getPar_int ("gzip_compression",3,0,9);
                 par(Cfg::enablePartReports  ) = xmlBase.getPar_bool("enable_part_reports",false);
                 par(Cfg::banksChecked       ) = xmlBase.getPar_bool("banks_checked",false);
@@ -868,8 +868,8 @@ bool Config::extractBaseParameters(XMLStore& xml)
     autoInstance = basePars.getPar_bool("enable_auto_instance", autoInstance);
     if (autoInstance)
         activeInstances = bitset<32>{basePars.getPar_uint("active_instances", 0)};
-    handlePadSynthBuild = basePars.getPar_uint("handle_padsynth_build", 1, 0, 2);  // 0 = blocking/muted, 1 = background thread (=default), 2 = auto-Apply on param change
-    gzipCompression   = basePars.getPar_int("gzip_compression", gzipCompression, 0, 9);
+    handlePadSynthBuild = basePars.getPar_uint("handle_padsynth_build", 1, 1, 2);  // 1=background(default), 2=auto-apply; (legacy=0 was removed 2026, now clamped to 1)
+    gzipCompression   = basePars.getPar_int("gzip_compression", gzipCompression, 0, 9); // 0=uncompressed
     enablePartReports = basePars.getPar_bool("enable_part_reports",enablePartReports);
     banksChecked      = basePars.getPar_bool("banks_checked", banksChecked);
     guideVersion      = basePars.getPar_str("guide_version");
@@ -1714,6 +1714,8 @@ float Config::getConfigLimits(CommandBlock* getData)
         case CONFIG::control::padSynthInterpolation:
             break;
         case CONFIG::control::handlePadSynthBuild:
+            min = 1;
+            def = 1;       // 1=background threadpool
             max = 2;
             break;
         case CONFIG::control::virtualKeyboardLayout:
