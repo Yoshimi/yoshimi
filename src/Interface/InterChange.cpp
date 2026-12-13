@@ -1489,9 +1489,10 @@ int InterChange::indirectPart(CommandBlock& cmd, uchar& newMsg, bool& guiTo, str
             if (kititem >= NUM_KIT_ITEMS)//not part.Pkitmode)
                 kititem = 0;
             if (write)
-            {
-                // esp. a "blocking Apply" is redirected from Synth-Thread: commandSendReal() -> commandPad() -> returns() -> indirectTransfers()
-                synth.part[npart]->kit[kititem].padpars->buildNewWavetable((parameter == 0));  // parameter == 0 causes blocking wait
+            {// "blocking Apply" of PadSynth wavetable rebuild
+             // redirected from Synth-Thread: commandSendReal() -> commandPad() -> returns() -> indirectTransfers()
+                bool blockingWait = (parameter == 0);
+                synth.part[npart]->kit[kititem].padpars->buildNewWavetable(blockingWait);
                 cmd.data.source &= ~TOPLEVEL::action::lowPrio;
             }
             else
@@ -3985,16 +3986,7 @@ void InterChange::commandPart(CommandBlock& cmd)
             if (write && (part.kit[kititem].Ppadenabled != value_bool))
             {
                 part.kit[kititem].Ppadenabled = value_bool;
-                if (synth.getRuntime().useLegacyPadBuild())
-                {// do the blocking build in the CMD-Dispatch background thread ("sortResultsThread")
-#ifdef GUI_FLTK
-                    toGUI.write(cmd.bytes);                      // cause update in the GUI to enable the edit button
-#endif
-                    cmd.data.source = TOPLEVEL::action::lowPrio; // marker to cause dispatch in InterChange::sortResultsThread()
-                    cmd.data.control = PADSYNTH::control::applyChanges;
-                }
-                else
-                    part.kit[kititem].padpars->buildNewWavetable();  // this triggers a rebuild via background thread
+                part.kit[kititem].padpars->buildNewWavetable();  // this triggers a rebuild via background thread
             }
             else
                 value = part.kit[kititem].Ppadenabled;
@@ -6004,8 +5996,7 @@ bool InterChange::commandPad(CommandBlock& cmd, PADnoteParameters& param)
         case PADSYNTH::control::applyChanges:
             if (write && value >= 0.5f)
             {
-                bool blocking = (synth.getRuntime().useLegacyPadBuild()
-                                 or cmd.data.parameter == 0);
+                bool blocking = (cmd.data.parameter == 0);
                 if (blocking)
                 {// do the blocking build in the CMD-Dispatch background thread ("sortResultsThread")
                     cmd.data.source = TOPLEVEL::action::lowPrio; // marker to cause dispatch in InterChange::sortResultsThread()

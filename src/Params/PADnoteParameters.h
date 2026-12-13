@@ -344,7 +344,6 @@ class PADnoteParameters : public ParamBase
         vector<float> generateSpectrum_otherModes(float basefreq, size_t spectrumSize);
 
         void maybeRetrigger();
-        void mute_and_rebuild_synchronous();
 
         // type abbreviations
         using FutureVal = std::future<PADTables>;

@@ -701,9 +701,6 @@ vector<float> PADnoteParameters::generateSpectrum_otherModes(float basefreq, siz
 void PADnoteParameters::buildNewWavetable(bool blocking)
 {
     PADStatus::mark(PADStatus::DIRTY, synth.interchange, partID,kitID);
-    if (synth.getRuntime().useLegacyPadBuild())
-        mute_and_rebuild_synchronous();
-    else
     if (not blocking)
         futureBuild.requestNewBuild();
     else
@@ -824,8 +821,8 @@ void PADnoteParameters::activate_wavetable()
  */
 void PADnoteParameters::maybeRetrigger()
 {
-    if (PrebuildTrigger == 0 or synth.getRuntime().useLegacyPadBuild())
-        return; // this feature requires a background build of the wavetable.
+    if (PrebuildTrigger == 0)
+        return;
 
     if (sampleTime < PrebuildTrigger)
     {
@@ -840,22 +837,6 @@ void PADnoteParameters::maybeRetrigger()
         randWalkProfileWidth.walkStep();
         randWalkProfileStretch.walkStep();
         futureBuild.requestNewBuild();
-    }
-}
-
-
-/* Legacy mode: rebuild the PAD wavetable immediately,
- * without any background thread scheduling. */
-void PADnoteParameters::mute_and_rebuild_synchronous()
-{
-    waveTable.reset();   // mute by zeroing
-    auto result = render_wavetable();
-    if (result)
-    {
-        using std::swap;
-        swap(waveTable, *result);
-        paramsChanged();
-        sampleTime = 0;
     }
 }
 
