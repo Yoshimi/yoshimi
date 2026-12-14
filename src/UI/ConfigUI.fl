@@ -216,11 +216,12 @@ fillThemes();
           } {}
           Fl_Choice handlePadSynthBuild {
             label {PadSynth Wavetable Build Mode}
-            callback {//
-                        send_data(0, CONFIG::control::handlePadSynthBuild, o->value(), TOPLEVEL::type::Integer);}
-            tooltip {How to rebuild wavetable after changes: Trigger manually and mute part (legacy), build in background and activate when ready, or automatically trigger background build on each parameter change (expensive)} xywh {245 106 105 20} down_box BORDER_BOX labelsize 12 labelcolor 64 textfont 1 textsize 12 textcolor 64
-            code0 {o->add("Muted");o->add("Background");o->add("Auto-Apply");}
-            code1 {o->value(synth->getRuntime().handlePadSynthBuild);}
+            callback {// choice idx 0 mapped to build mode 1 (Background); thus shift + 1
+                        send_data(0, CONFIG::control::handlePadSynthBuild, o->value() + 1, TOPLEVEL::type::Integer);}
+            tooltip {How to rebuild wavetable after changes: Trigger manually and build in background, activating the new wavetable when ready, or automatically trigger a background build on each parameter change (expensive)}
+            xywh {245 106 105 20} down_box BORDER_BOX labelsize 12 labelcolor 64 textfont 1 textsize 12 textcolor 64
+            code0 {o->add("Background");o->add("Auto-Apply");}
+            code1 {o->value(synth->getRuntime().handlePadSynthBuild - 1);}
           } {}
           Fl_Choice v_keyboard {
             label {Virtual Keyboard Layout}
@@ -1077,7 +1078,7 @@ send_data (0, CONFIG::control::alsaMidiType, o->value(), TOPLEVEL::type::Integer
                     setDefaultState->value(value_bool);
                     break;
                 case CONFIG::control::handlePadSynthBuild:
-                    handlePadSynthBuild->value(value_int);
+                    handlePadSynthBuild->value(value_int - 1);  // build mode 1 mapped to choice=0 ("Background")
                     break;
                 case CONFIG::control::hideNonFatalErrors:
                     nonFatal->value(value_bool);
@@ -2069,7 +2070,7 @@ send_data (0, CONFIG::control::alsaMidiType, o->value(), TOPLEVEL::type::Integer
                     break;
 
                 case 5 : // Switches
-                    handlePadSynthBuild->value(synth->getRuntime().handlePadSynthBuild);
+                    handlePadSynthBuild->value(synth->getRuntime().handlePadSynthBuild - 1);
                     setDefaultState->value(synth->getRuntime().loadDefaultState > 0);
                     nonFatal->value(synth->getRuntime().hideErrors);
                     showSplash->value(synth->getRuntime().showSplash);
