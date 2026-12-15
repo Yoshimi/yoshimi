@@ -457,19 +457,24 @@ string UnifiedPresets::filterXML(XMLtree& xmlTop, bool isLoad)
     FilterParams* filterPars{nullptr};
 
     // top level
+    // Note: the filter of a DynFilter effect is addressed by the effect number (GUI: engine field);
+    //       the CLI does not provide a valid number here, and thus always accessed the first effect.
     if (npart == TOPLEVEL::section::systemEffects)
     {
-        filterPars = synth.sysefx[0]->filterpars;
+        uint fx = engineType < NUM_SYS_EFX? engineType : 0;
+        filterPars = synth.sysefx[fx]->filterpars;
     }
     else if (npart == TOPLEVEL::section::insertEffects)
     {
-        filterPars = synth.insefx[0]->filterpars;
+        uint fx = engineType < NUM_INS_EFX? engineType : 0;
+        filterPars = synth.insefx[fx]->filterpars;
     }
 
     // part level
     else if (kitItem == EFFECT::type::dynFilter)
     {
-        filterPars = synth.part[npart]->partefx[0]->filterpars;
+        uint fx = engineType < NUM_PART_EFX? engineType : 0;
+        filterPars = synth.part[npart]->partefx[fx]->filterpars;
     }
     else if (engineType == PART::engine::addSynth)
     {
@@ -489,6 +494,9 @@ string UnifiedPresets::filterXML(XMLtree& xmlTop, bool isLoad)
     }
     else
         return "";
+
+    if (not filterPars)
+        return "";    // the addressed effect is no DynFilter (has no filter)
 
     string name{offset == UNUSED? "Pfilter" : "Pfiltern"};
 
