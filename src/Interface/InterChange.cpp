@@ -287,12 +287,17 @@ void InterChange::indirectTransfers(CommandBlock& cmd, bool noForward)
         {
             cmd.data.value = textMsgBuffer.push(name);
         }
-        else if (engine == PART::engine::padSynth && type == TOPLEVEL::type::Paste && insert != UNUSED)
-        {
+        else if (type == TOPLEVEL::type::Paste
+                 and value == 0                   // 1 = delete preset, 2 = clipboard probe
+                 and engine == PART::engine::padSynth
+                 and switchNum < NUM_MIDI_PARTS   // not an effect (system / insert effect section)
+                 and (insert == TOPLEVEL::insert::oscillatorGroup
+                      or insert == TOPLEVEL::insert::resonanceGroup))
+        {// only these two feed the wavetable; others (envelopes, LFO, filter) need no wavetable build.
             int localKit = kititem;
             if (localKit >= NUM_KIT_ITEMS)//not part->Pkitmode)
                 localKit = 0;
-            synth.part[switchNum]->kit[localKit].padpars->buildNewWavetable((cmd.data.parameter == 0));
+            synth.part[switchNum]->kit[localKit].padpars->buildNewWavetable();  // trigger background build
         }
 #ifdef GUI_FLTK
         toGUI.write(cmd.bytes);
