@@ -933,7 +933,6 @@ int InterChange::indirectMain(CommandBlock& cmd, uchar &newMsg, bool &guiTo, str
         case MAIN::control::exportPadSynthSamples:
         {
             uchar partnum = insert;
-            synth.part[partnum]->kit[kititem].padpars->buildNewWavetable(true); // blocking wait for result
             if (synth.part[partnum]->kit[kititem].padpars->export2wav(text))
             {
                 synth.addHistory(text, TOPLEVEL::XML::PadSample);
