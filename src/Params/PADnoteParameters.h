@@ -192,7 +192,7 @@ class PADnoteParameters : public ParamBase
         void buildNewWavetable(bool blocking =false);
         std::optional<PADTables> render_wavetable();
         void activate_wavetable();
-        bool export2wav(std::string basefilename);
+        bool export2wav(std::string baseFilename);
 
         vector<float> buildProfile(size_t size);
         float calcProfileBandwith(vector<float> const& profile);
@@ -344,7 +344,7 @@ class PADnoteParameters : public ParamBase
         vector<float> generateSpectrum_otherModes(float basefreq, size_t spectrumSize);
 
         void maybeRetrigger();
-        void mute_and_rebuild_synchronous();
+        bool writeWavetables(PADTables const&, std::string baseFilename);
 
         // type abbreviations
         using FutureVal = std::future<PADTables>;

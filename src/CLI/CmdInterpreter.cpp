@@ -3223,9 +3223,7 @@ int CmdInterpreter::commandConfig(Parser& input, unsigned char controlType)
     else if (input.matchnMove(3, "buildpad"))
     {
         command = CONFIG::control::handlePadSynthBuild;
-        if (input.matchnMove(1, "muted"))
-            value = 0;
-        else if (input.matchnMove(1, "background"))
+        if (input.matchnMove(1, "background"))
             value = 1;
         else if (input.matchnMove(1, "autoapply"))
             value = 2;
@@ -6470,7 +6468,7 @@ void CmdInterpreter::presetsControl(float value, unsigned char type, unsigned ch
 
     if (kitNumber == EFFECT::type::none)
     {
-        value = nFX;
+        engine = nFX;   // effect number, as sent by the GUI (value must remain 0: it selects load / delete)
         kitNumber += nFXtype;
         if (kitNumber == EFFECT::type::dynFilter && bitTest(context, LEVEL::Filter))
         {

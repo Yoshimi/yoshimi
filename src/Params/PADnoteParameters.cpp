@@ -701,9 +701,6 @@ vector<float> PADnoteParameters::generateSpectrum_otherModes(float basefreq, siz
 void PADnoteParameters::buildNewWavetable(bool blocking)
 {
     PADStatus::mark(PADStatus::DIRTY, synth.interchange, partID,kitID);
-    if (synth.getRuntime().useLegacyPadBuild())
-        mute_and_rebuild_synchronous();
-    else
     if (not blocking)
         futureBuild.requestNewBuild();
     else
@@ -824,8 +821,8 @@ void PADnoteParameters::activate_wavetable()
  */
 void PADnoteParameters::maybeRetrigger()
 {
-    if (PrebuildTrigger == 0 or synth.getRuntime().useLegacyPadBuild())
-        return; // this feature requires a background build of the wavetable.
+    if (PrebuildTrigger == 0)
+        return;
 
     if (sampleTime < PrebuildTrigger)
     {
@@ -844,22 +841,6 @@ void PADnoteParameters::maybeRetrigger()
 }
 
 
-/* Legacy mode: rebuild the PAD wavetable immediately,
- * without any background thread scheduling. */
-void PADnoteParameters::mute_and_rebuild_synchronous()
-{
-    waveTable.reset();   // mute by zeroing
-    auto result = render_wavetable();
-    if (result)
-    {
-        using std::swap;
-        swap(waveTable, *result);
-        paramsChanged();
-        sampleTime = 0;
-    }
-}
-
-
 
 void PADnoteParameters::setPan(char pan, uchar panLaw)
 {
@@ -871,7 +852,29 @@ void PADnoteParameters::setPan(char pan, uchar panLaw)
 }
 
 
-bool PADnoteParameters::export2wav(string basefilename)
+/* Export the wavetables currently in use as WAV files.
+ * Normally, the active table is up-to-date, since each parameter change or instrument load triggers a build,
+ * and the SynthEngine swaps in the result. Only while a build is underway or its result has not been picked
+ * up yet (e.g. after loading an instrument, no PADnote sounding), the active table is stale (or silent).
+ * As a fallback in that case, the ongoing build is intercepted, the table is rendered afresh, into a
+ * local copy, and a new clean rebuild is set going to be picked up by the SynthEngine when ready.
+ * Remark: This solution is considered a preliminary fix in 2026-12,
+ *         a rework of the FutureBuild with better synchronisation means is planned
+ */
+bool PADnoteParameters::export2wav(string baseFilename)
+{
+    if (not futureBuild.isUnderway())
+        return writeWavetables(waveTable, baseFilename);
+
+    futureBuild.blockingWait();   // intercept and drain ongoing build, result is discarded (not published)
+    optional<PADTables> freshBuild = render_wavetable();
+    buildNewWavetable();          // fix the damage by triggering a new background build for the SynthEngine
+    return freshBuild
+       and writeWavetables(*freshBuild, baseFilename);
+}
+
+
+bool PADnoteParameters::writeWavetables(PADTables const& waveTab, string baseFilename)
 {
     string type;
     if (synth.getRuntime().isLittleEndian)
@@ -879,19 +882,19 @@ bool PADnoteParameters::export2wav(string basefilename)
     else
         type = "RIFX";
 
-    basefilename += "--sample-";
+    baseFilename += "--sample-";
     bool isOK = true;
-    for (size_t tab = 0; tab < waveTable.numTables; ++tab)
+    for (size_t tab = 0; tab < waveTab.numTables; ++tab)
     {
         char tmpstr[22];
         snprintf(tmpstr, 22, "-%02zu", tab + 1);
-        string filename = basefilename + string(tmpstr) + EXTEN::MSwave;
+        string filename = baseFilename + string(tmpstr) + EXTEN::MSwave;
         uint   block;
         ushort sBlock;
-        uint  buffSize = 44 + sizeof(short int) * waveTable.tableSize; // total size
+        uint  buffSize = 44 + sizeof(short int) * waveTab.tableSize; // total size
         char* buffer = (char*) malloc (buffSize);
         strcpy(buffer, type.c_str());
-        block = waveTable.tableSize * 4 + 36; // 2 channel shorts + part header
+        block = waveTab.tableSize * 4 + 36; // 2 channel shorts + part header
         buffer[4] = block & 0xff;
         buffer[5] = (block >> 8) & 0xff;
         buffer[6] = (block >> 16) & 0xff;
@@ -916,11 +919,11 @@ bool PADnoteParameters::export2wav(string basefilename)
         memcpy(buffer + 34, &sBlock, 2);
         temp = "data";
         strcpy(buffer + 36, temp.c_str());
-        block = waveTable.tableSize * 2; // data size
+        block = waveTab.tableSize * 2; // data size
         memcpy(buffer + 40, &block, 4);
-        for (size_t smp = 0; smp < waveTable.tableSize; ++smp)
+        for (size_t smp = 0; smp < waveTab.tableSize; ++smp)
         {
-            sBlock = (waveTable[tab][smp] * 32767.0f);
+            sBlock = (waveTab[tab][smp] * 32767.0f);
             buffer [44 + smp * 2] = sBlock & 0xff;
             buffer [45 + smp * 2] = (sBlock >> 8) & 0xff;
         }

@@ -219,7 +219,6 @@ class Config
         bool  configChanged;
 
         uchar handlePadSynthBuild;
-        bool  useLegacyPadBuild() { return handlePadSynthBuild == 0; }
         bool  usePadAutoApply()   { return handlePadSynthBuild == 2; }
 
         int   rtprio;

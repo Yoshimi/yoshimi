@@ -597,9 +597,6 @@ string DataText::resolveConfig(SynthEngine& synth, CommandBlock& cmd, bool addVa
             {
                 switch (value_int)
                 {
-                    case 0:
-                        contstr += "Muted";
-                        break;
                     case 1:
                         contstr += "Background";
                         break;

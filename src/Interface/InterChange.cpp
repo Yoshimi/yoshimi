@@ -287,12 +287,17 @@ void InterChange::indirectTransfers(CommandBlock& cmd, bool noForward)
         {
             cmd.data.value = textMsgBuffer.push(name);
         }
-        else if (engine == PART::engine::padSynth && type == TOPLEVEL::type::Paste && insert != UNUSED)
-        {
+        else if (type == TOPLEVEL::type::Paste
+                 and value == 0                   // 1 = delete preset, 2 = clipboard probe
+                 and engine == PART::engine::padSynth
+                 and switchNum < NUM_MIDI_PARTS   // not an effect (system / insert effect section)
+                 and (insert == TOPLEVEL::insert::oscillatorGroup
+                      or insert == TOPLEVEL::insert::resonanceGroup))
+        {// only these two feed the wavetable; others (envelopes, LFO, filter) need no wavetable build.
             int localKit = kititem;
             if (localKit >= NUM_KIT_ITEMS)//not part->Pkitmode)
                 localKit = 0;
-            synth.part[switchNum]->kit[localKit].padpars->buildNewWavetable((cmd.data.parameter == 0));
+            synth.part[switchNum]->kit[localKit].padpars->buildNewWavetable();  // trigger background build
         }
 #ifdef GUI_FLTK
         toGUI.write(cmd.bytes);
@@ -933,7 +938,6 @@ int InterChange::indirectMain(CommandBlock& cmd, uchar &newMsg, bool &guiTo, str
         case MAIN::control::exportPadSynthSamples:
         {
             uchar partnum = insert;
-            synth.part[partnum]->kit[kititem].padpars->buildNewWavetable(true); // blocking wait for result
             if (synth.part[partnum]->kit[kititem].padpars->export2wav(text))
             {
                 synth.addHistory(text, TOPLEVEL::XML::PadSample);
@@ -1489,9 +1493,10 @@ int InterChange::indirectPart(CommandBlock& cmd, uchar& newMsg, bool& guiTo, str
             if (kititem >= NUM_KIT_ITEMS)//not part.Pkitmode)
                 kititem = 0;
             if (write)
-            {
-                // esp. a "blocking Apply" is redirected from Synth-Thread: commandSendReal() -> commandPad() -> returns() -> indirectTransfers()
-                synth.part[npart]->kit[kititem].padpars->buildNewWavetable((parameter == 0));  // parameter == 0 causes blocking wait
+            {// "blocking Apply" of PadSynth wavetable rebuild
+             // redirected from Synth-Thread: commandSendReal() -> commandPad() -> returns() -> indirectTransfers()
+                bool blockingWait = (parameter == 0);
+                synth.part[npart]->kit[kititem].padpars->buildNewWavetable(blockingWait);
                 cmd.data.source &= ~TOPLEVEL::action::lowPrio;
             }
             else
@@ -3985,16 +3990,7 @@ void InterChange::commandPart(CommandBlock& cmd)
             if (write && (part.kit[kititem].Ppadenabled != value_bool))
             {
                 part.kit[kititem].Ppadenabled = value_bool;
-                if (synth.getRuntime().useLegacyPadBuild())
-                {// do the blocking build in the CMD-Dispatch background thread ("sortResultsThread")
-#ifdef GUI_FLTK
-                    toGUI.write(cmd.bytes);                      // cause update in the GUI to enable the edit button
-#endif
-                    cmd.data.source = TOPLEVEL::action::lowPrio; // marker to cause dispatch in InterChange::sortResultsThread()
-                    cmd.data.control = PADSYNTH::control::applyChanges;
-                }
-                else
-                    part.kit[kititem].padpars->buildNewWavetable();  // this triggers a rebuild via background thread
+                part.kit[kititem].padpars->buildNewWavetable();  // this triggers a rebuild via background thread
             }
             else
                 value = part.kit[kititem].Ppadenabled;
@@ -6004,8 +6000,7 @@ bool InterChange::commandPad(CommandBlock& cmd, PADnoteParameters& param)
         case PADSYNTH::control::applyChanges:
             if (write && value >= 0.5f)
             {
-                bool blocking = (synth.getRuntime().useLegacyPadBuild()
-                                 or cmd.data.parameter == 0);
+                bool blocking = (cmd.data.parameter == 0);
                 if (blocking)
                 {// do the blocking build in the CMD-Dispatch background thread ("sortResultsThread")
                     cmd.data.source = TOPLEVEL::action::lowPrio; // marker to cause dispatch in InterChange::sortResultsThread()

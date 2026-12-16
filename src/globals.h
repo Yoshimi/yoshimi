@@ -311,19 +311,23 @@ namespace TOPLEVEL // usage TOPLEVEL::section::vector
 namespace CONFIG // usage CONFIG::control::oscillatorSize
 {
     enum control : uchar {
+
+        // global base config
         enableGUI = 0,
         showSplash,
         enableCLI,
         exposeStatus, // CLI only
         enableSinglePath,
         enableAutoInstance,
-        handlePadSynthBuild,   // how to build PADSynth wavetable;
-        // 0=legacy/muted, 1=background thread, 2=autoApply
+        handlePadSynthBuild,     // how to build PADSynth wavetable:
+        // 1=background threadpool, 2=autoApply (0=legacy was removed 12/2026; -> mapped to 1)
         enablePartReports,
         banksChecked,
-        XMLcompressionLevel,   // this must be the last entry for base config.
+        XMLcompressionLevel,     // 0=uncompressed
+        // NOTE: also used to mark end of base config!
 
-        defaultStateStart = 16, // must be first entry for state/session data
+        // per-instance config
+        defaultStateStart = 16,  // must be first entry for state/session data
         bufferSize,
         oscillatorSize,
         reportsDestination,
